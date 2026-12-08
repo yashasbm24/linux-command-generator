@@ -1,7 +1,9 @@
 # Linux Command Copilot
 
-A local Ubuntu Streamlit chat app with provider settings in the sidebar and explicit
-approval before each Bash command is executed.
+A local Ubuntu Streamlit chat app that uses **real Responses API function calling**
+with OpenAI/Azure OpenAI to request execution of Linux commands. The user must
+approve the exact command before it is run. Other providers retain the original
+structured-JSON proposal workflow (not function calling).
 
 ## Run
 
@@ -24,10 +26,10 @@ available in your account and support the API features used by the adapter.
 
 | Provider | Required settings | Integration |
 | --- | --- | --- |
-| OpenAI | API key, model ID | Responses with structured outputs |
+| OpenAI | API key, model ID | Responses API function calling |
 | Google Gemini | Gemini API key, model ID | Google GenAI generate_content with JSON schema |
 | Anthropic Claude | Anthropic API key, model ID | Messages with structured outputs |
-| Azure OpenAI | API key, deployment name, resource endpoint | Azure v1 Responses |
+| Azure OpenAI | API key, deployment name, resource endpoint | Azure v1 Responses API function calling |
 | OpenAI-compatible | API base URL, model ID, key if required | Chat Completions, locally validated JSON |
 
 OpenAI-compatible can connect to a compatible local model server. Use its API
@@ -41,6 +43,42 @@ Keys are masked, held in server-side session memory, and not saved to disk or ch
 Changing providers clears credentials, conversation and pending approval so a
 previous provider's data is not automatically sent elsewhere. This version uses
 sidebar settings, not .env defaults. API usage may incur provider charges.
+
+## ECE553 real tool-calling workflow (OpenAI / Azure OpenAI)
+
+1. The user types a natural-language task in Live model mode.
+2. `llm.request_command_tool()` sends a Responses API request with a strict
+   `execute_linux_command` tool definition, `tool_choice='auto'`, and
+   `store=False`.
+3. The model returns a **real `function_call`** with `name`, JSON `arguments`,
+   and `call_id` (or ordinary text for questions). The app validates the
+   arguments and keeps the model's response items in session state.
+4. The user reviews the exact command and clicks **Approve and execute**, or
+   **Reject / revise**. A conversational "yes" is not approval.
+5. On approval, `executor.dispatch_tool('execute_linux_command', ...)` calls
+   the existing `executor.execute()` Bash subprocess implementation. On rejection,
+   nothing runs.
+6. `llm.finish_command_tool()` sends `function_call_output` linked to the
+   original `call_id`, plus the preserved response items, to the model. The
+   model then writes a grounded final explanation. Additional function calls
+   are disabled in this completion step.
+7. The interface has an **Actual Responses API tool-call trace** expansion so
+   you can demonstrate the protocol during the final presentation.
+
+`store=False` means that the app must replay the original model output items,
+including any encrypted reasoning items, on the completion call. The code does
+not rely on `previous_response_id`. Only one tool request per chat turn is
+supported; multiple calls are rejected without executing any command.
+
+**Privacy and security:** The command executes on the machine running Streamlit,
+with that user's OS permissions; **this is not a sandbox**. Run the application
+only on a disposable Ubuntu VM/container or dedicated restricted user account.
+Review generated commands carefully: syntax validation and simple risk patterns
+cannot establish safety. The `function_call_output` follow-up sends up to 4,000
+characters of output to the selected provider, so do not approve commands that
+could reveal confidential files, tokens, or credentials. For a production system,
+add OS-level isolation and stronger command policy controls. Tool calling is not
+remote execution by the LLM: your Python process remains responsible for it.
 
 ## Who asks permission?
 
@@ -91,8 +129,9 @@ Commands still have the user's ordinary filesystem permissions, including access
 to readable configuration files. Closing the browser is not a cancellation control;
 use the short timeout. Exit code 0 alone does not verify task completion.
 
-Requests and recent chat go to the selected provider. Terminal output is kept local unless you
-click **Ask model about result**; that output then becomes part of chat context.
+Requests and recent chat go to the selected provider. In the OpenAI/Azure tool-calling path, up to 4,000 characters of terminal output
+are sent automatically to the selected provider after you approve execution.
+For other providers, output remains local unless you click **Ask model about result**.
 Provider API usage may incur charges.
 
 ## Validation
@@ -110,10 +149,11 @@ was tested on a headless Linux host.
 ## Files
 
 - `app.py`: Streamlit UI, chat state, approval and result flow.
-- `llm.py`: provider adapters, structured responses and demo examples.
-- `executor.py`: Bash validation, bounded execution, and desktop terminal runner.
+- `llm.py`: provider adapters, structured responses, tool-call schema, model function calls and tool-result follow-up.
+- `executor.py`: approved tool-call dispatcher, Bash validation, bounded execution, and desktop terminal runner.
 - `.streamlit/config.toml`: local-only server default and theme.
 - `tests/test_app.py`: execution and UI checks.
+- `tests/test_tool_calling.py`: mock Responses API tests for function_call / function_call_output.
 
 References:
 - https://docs.streamlit.io/develop/api-reference/chat

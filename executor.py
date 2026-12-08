@@ -110,6 +110,20 @@ def execute(command, cwd, timeout=30, desktop=True):
             time.sleep(.1)
         raise RuntimeError('No result received from the terminal. Check the terminal before retrying; execution status is unknown.')
 
+def dispatch_tool(tool_name, arguments, timeout=30, desktop=False):
+    """Dispatch one APPROVED LLM function_call to the existing Bash executor.
+
+    Never invoke this before the Streamlit approval button is clicked.
+    The model selects the name/arguments, but the app controls authorization.
+    """
+    if tool_name != 'execute_linux_command':
+        raise ValueError('Unsupported tool: '+str(tool_name))
+    if not isinstance(arguments, dict) or set(arguments) != {'command', 'working_directory'}:
+        raise ValueError('Invalid execute_linux_command arguments.')
+    if not isinstance(arguments['command'], str) or not isinstance(arguments['working_directory'], str):
+        raise ValueError('Tool arguments must be strings.')
+    return execute(arguments['command'], arguments['working_directory'], timeout, desktop)
+
 if __name__ == '__main__':
     job_path, result_path = map(Path, sys.argv[1:3])
     job = json.loads(job_path.read_text())

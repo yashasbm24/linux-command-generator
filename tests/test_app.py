@@ -41,7 +41,7 @@ class InterfaceTests(unittest.TestCase):
         next(b for b in app.button if b.label==label).click().run()
         self.assertFalse(app.exception)
     def test_approval_once(self):
-        with patch('executor.execute',return_value={'output':'ok','status':'Finished','exit_code':0,'truncated':False}) as execute:
+        with patch('executor.dispatch_tool',return_value={'output':'ok','status':'Finished','exit_code':0,'truncated':False}) as execute:
             app=self.make_app()
             self.click(app,'Propose demo command')
             execute.assert_not_called()
@@ -51,7 +51,7 @@ class InterfaceTests(unittest.TestCase):
             execute.assert_called_once()
             self.assertIsNone(app.session_state['pending'])
     def test_reject_and_context_change(self):
-        with patch('executor.execute') as execute:
+        with patch('executor.dispatch_tool') as execute:
             app=self.make_app()
             self.click(app,'Propose demo command')
             self.click(app,'Reject / revise')
@@ -70,8 +70,9 @@ class InterfaceTests(unittest.TestCase):
         self.assertIsNone(app.session_state['pending'])
     def test_conversational_yes_does_not_execute(self):
         from llm import DEMOS
-        with patch('llm.ask_model', return_value=DEMOS['Check disk space']), patch('executor.execute') as execute:
+        with patch('llm.ask_model', return_value=DEMOS['Check disk space']), patch('executor.dispatch_tool') as execute:
             app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run()
+            app.selectbox(key='provider').set_value('Google Gemini').run()
             app.chat_input[0].set_value('disk space').run()
             app.chat_input[0].set_value('yes').run()
             execute.assert_not_called()
