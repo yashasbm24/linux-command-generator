@@ -142,9 +142,44 @@ python -m unittest discover -s tests -v
 
 Tests cover approval, rejection, preventing repeat execution on rerun, setting
 changes, missing credentials, output capture, syntax rejection, output limits,
-secret environment filtering and timeouts. Provider adapter tests use mocked API responses; live calls still require validation
-with your credentials. Desktop launch needs a local Ubuntu GUI check; this build
+secret environment filtering and timeouts. Provider adapter tests use mocked API
+responses; use the opt-in live tests below to verify real calls with your
+credentials. Desktop launch needs a local Ubuntu GUI check; this build
 was tested on a headless Linux host.
+
+### Live provider tests (opt-in)
+
+`tests/test_live_providers.py` calls the real provider APIs through the same
+adapters the app uses. Every test is **skipped** unless `LIVE_LLM_TESTS=1` is set
+and that provider's variables are present, so the normal command above never
+makes network calls. Generated commands are **never executed**: the tool-calling
+round trip returns a synthetic result to the model with the real `call_id`.
+Live calls use your keys and may incur small provider charges.
+
+| Provider | Variables | What is checked |
+| --- | --- | --- |
+| OpenAI | `OPENAI_API_KEY`, `OPENAI_MODEL` | `ask_model` structured reply; tool call + `function_call_output` round trip; bad key gives the auth message with the key redacted |
+| Anthropic Claude | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `ask_model` structured reply, with assistant-first history |
+| Google Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL` | `ask_model` structured reply; `list_gemini_models` (key only) and that the model is listed |
+| Azure OpenAI | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` | `ask_model` structured reply; tool-calling round trip |
+| OpenAI-compatible | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_MODEL`, optional `OPENAI_COMPATIBLE_API_KEY` | `ask_model` with locally validated JSON |
+
+Use model IDs that your account can access and that support the features in the
+table above. Set only the providers you want to check; the rest are skipped.
+
+```bash
+export LIVE_LLM_TESTS=1
+export OPENAI_API_KEY=...        OPENAI_MODEL=...
+export ANTHROPIC_API_KEY=...     ANTHROPIC_MODEL=...
+export GEMINI_API_KEY=...        GEMINI_MODEL=...
+# Local server example (e.g. Ollama):
+export OPENAI_COMPATIBLE_BASE_URL=http://localhost:11434/v1 OPENAI_COMPATIBLE_MODEL=llama3.2
+python -m unittest tests.test_live_providers -v
+```
+
+Prefix the command with a leading space or use a shell that keeps secrets out
+of history if you paste keys inline. Failures print the app's own diagnostic
+from `describe_error()`, with keys redacted.
 
 ## Files
 
@@ -154,6 +189,8 @@ was tested on a headless Linux host.
 - `.streamlit/config.toml`: local-only server default and theme.
 - `tests/test_app.py`: execution and UI checks.
 - `tests/test_tool_calling.py`: mock Responses API tests for function_call / function_call_output.
+- `tests/test_providers.py`: mock tests for each provider adapter.
+- `tests/test_live_providers.py`: opt-in live API tests, skipped without `LIVE_LLM_TESTS=1` and keys.
 
 References:
 - https://docs.streamlit.io/develop/api-reference/chat
