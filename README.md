@@ -109,7 +109,7 @@ approval. Choose **Live model** for normal conversation.
 
 ## Terminal options
 
-- **Ubuntu desktop terminal** (default): opens GNOME Terminal or xterm on the same
+- **Ubuntu desktop terminal** (default): opens Ptyxis, GNOME Terminal, xterm or x-terminal-emulator on the same
   Ubuntu desktop that runs Streamlit. Shows the command and its output, then waits
   for Enter before closing. Output also appears in chat. A graphical session and
   one of these terminal programs are required. The app never silently falls back

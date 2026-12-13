@@ -28,9 +28,28 @@ def directory(value):
         raise ValueError('The selected working directory does not exist.')
     return str(path)
 
+# Ubuntu 25.10+ ships Ptyxis instead of GNOME Terminal, so check it first.
+TERMINALS = (('ptyxis', ['--standalone', '--']), ('gnome-terminal', ['--']),
+             ('xterm', ['-e']), ('x-terminal-emulator', ['-e']))
+
+def find_terminal():
+    for name, flags in TERMINALS:
+        path = shutil.which(name)
+        if path:
+            return [path, *flags]
+    return None
+
+def terminal_problem():
+    """Return why desktop mode cannot run here, or None when it can."""
+    if not (os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY')):
+        return ('Neither DISPLAY nor WAYLAND_DISPLAY is set for this app. '
+                'Start Streamlit from a terminal inside your desktop session, not over SSH or a service.')
+    if not find_terminal():
+        return 'No supported terminal found (ptyxis, gnome-terminal, xterm or x-terminal-emulator).'
+    return None
+
 def terminal_available():
-    return bool((os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY')) and
-                (shutil.which('gnome-terminal') or shutil.which('xterm')))
+    return terminal_problem() is None
 
 def run_command(command, cwd, timeout=30, echo=False):
     if sys.platform != 'linux':
@@ -95,16 +114,15 @@ def execute(command, cwd, timeout=30, desktop=True):
     cwd = directory(cwd)
     if not desktop:
         return run_command(command, cwd, timeout)
-    if not terminal_available():
-        raise ValueError('No supported desktop terminal is available. Use Ubuntu GNOME Terminal or explicitly select the in-app output option.')
+    problem = terminal_problem()
+    if problem:
+        raise ValueError(problem + ' Or select "Bash with output in this app".')
     with tempfile.TemporaryDirectory(prefix='copilot-') as tmp:
         job = Path(tmp) / 'job.json'
         result = Path(tmp) / 'result.json'
         job.write_text(json.dumps({'command':command, 'cwd':cwd, 'timeout':timeout}))
         args = [sys.executable, '-I', str(Path(__file__).resolve()), str(job), str(result)]
-        terminal = shutil.which('gnome-terminal')
-        launch = [terminal, '--', *args] if terminal else [shutil.which('xterm'), '-e', *args]
-        subprocess.Popen(launch, env=clean_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([*find_terminal(), *args], env=clean_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + timeout + 15
         while time.monotonic() < deadline:
             if result.exists():
