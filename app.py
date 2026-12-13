@@ -3,7 +3,7 @@ import json
 import re
 import uuid
 import streamlit as st
-from executor import directory, dispatch_tool, terminal_available
+from executor import directory, dispatch_tool, terminal_problem
 from llm import (
     DEMOS, PROVIDERS, TOOL_CALLING_PROVIDERS, MAX_MODEL_RESULT_CHARS,
     ask_model, request_command_tool, finish_command_tool,
@@ -85,8 +85,8 @@ with st.sidebar:
     cwd_input = st.text_input('Working directory', value=str(Path.home()), key='cwd')
     destination = st.selectbox('Terminal', ['Ubuntu desktop terminal', 'Bash with output in this app'], key='destination')
     timeout = st.slider('Time limit (seconds)', 5, 120, 30, key='timeout')
-    if destination == 'Ubuntu desktop terminal' and not terminal_available():
-        st.caption('A GNOME Terminal or xterm desktop session was not detected on this host.')
+    if destination == 'Ubuntu desktop terminal' and terminal_problem():
+        st.caption(terminal_problem())
     st.caption('Run this app locally on Ubuntu. Commands run with your account permissions after approval. Interactive password prompts are not supported.')
     st.caption('Requests and recent chat are sent to the provider. In OpenAI/Azure tool-calling mode, up to '
                + str(MAX_MODEL_RESULT_CHARS) + ' characters of command output are ALSO sent back after execution; '
