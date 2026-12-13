@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from llm import ask_model, DEMOS, CommandReply, endpoint_url
+from llm import ask_model, DEMOS, CommandReply, endpoint_url, describe_error
 from pydantic import ValidationError
 
 class Providers(unittest.TestCase):
@@ -45,5 +45,13 @@ class Providers(unittest.TestCase):
             CommandReply.model_validate({**DEMOS['Check disk space'].model_dump(), 'approved':True})
     def test_no_insecure_remote_endpoint(self):
         with self.assertRaises(ValueError): endpoint_url('http://example.com/v1')
+    def test_describe_error_redacts_key(self):
+        key='sk-test-redaction-key-1234567890'
+        error=ValueError(f'Incorrect API key provided: {key}. Authorization: Bearer {key}')
+        error.status_code=401
+        summary,detail=describe_error(error,key)
+        self.assertIn('authentication',summary)
+        self.assertNotIn(key,detail)
+        self.assertIn('[REDACTED]',detail)
 
 if __name__=='__main__': unittest.main()
