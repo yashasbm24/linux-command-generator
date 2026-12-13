@@ -16,6 +16,7 @@ DEMOS = {
     'Check disk space': CommandReply(permission_request='May I run this command in your terminal?', explanation='Show disk usage with human-readable sizes.', command='df -h', working_directory='~', risk='low', assumptions=['GNU df is installed.']),
     'Check memory usage': CommandReply(permission_request='May I run this command in your terminal?', explanation='Show memory and swap usage.', command='free -h', working_directory='~', risk='low', assumptions=['free is installed.']),
     'Show current directory': CommandReply(permission_request='May I run this command in your terminal?', explanation='Print the selected working directory.', command='pwd', working_directory='~', risk='low', assumptions=[]),
+    'Create a folder with a Python venv': CommandReply(permission_request='May I create a demo-project folder with a Python virtual environment in it?', explanation='Three steps, run in order and stopped at the first failure: 1) create demo-project, 2) create a virtual environment in demo-project/.venv, 3) show the venv Python version.', command='mkdir -p demo-project\npython3 -m venv demo-project/.venv\ndemo-project/.venv/bin/python --version', working_directory='~', risk='low', assumptions=['python3 and the python3-venv package are installed.']),
 }
 
 PROVIDERS = ['OpenAI', 'Google Gemini', 'Anthropic Claude', 'Azure OpenAI', 'OpenAI-compatible']
@@ -38,6 +39,11 @@ def endpoint_url(endpoint, azure=False):
 def instructions(cwd):
     return (
         'You are Linux Command Copilot for Ubuntu Bash. Propose one noninteractive command or pipeline at a time. '
+        'If a task needs several steps (for example: create a directory and a Python venv in it), put ALL steps in that one '
+        'command as a short script, one step per line, in order, so the user approves the whole task at once. '
+        'The app runs it with errexit, so it stops at the first failing step. Each approval runs in a fresh shell: '
+        'cd, exported variables, and venv activation do not carry over to later approvals, so use paths such as '
+        'proj/.venv/bin/pip instead of relying on activation. In the explanation, list the steps in order. '
         'Explain its effects, flags, and data loss or permissions implications. '
         'For each command, write a short contextual permission_request, for example: May I run this disk-space check in your terminal? '
         'The application displays an approval button. Only the human clicking that button authorizes execution. '
@@ -120,7 +126,8 @@ EXECUTE_LINUX_TOOL = {
     'type': 'function',
     'name': 'execute_linux_command',
     'description': (
-        'Request execution of one noninteractive Ubuntu Bash command. '
+        'Request execution of one noninteractive Ubuntu Bash command, or one short multi-line script '
+        'with one step per line when a task needs several steps. '
         'The application will show the exact command for human approval. '
         'Calling this tool is a REQUEST, not permission or confirmation of execution.'
     ),
