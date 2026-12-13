@@ -44,7 +44,9 @@ class LiveCase(unittest.TestCase):
             return fn(*args)
         except Exception as error:  # noqa: BLE001 - surface a redacted diagnostic
             summary, detail = describe_error(error, key)
-            self.fail(f'{summary}\n{detail}')
+        # Fail outside the except block so the original exception, whose
+        # message may contain the key, is not chained into the traceback.
+        self.fail(f'{summary}\n{detail}')
 
     def assert_proposal(self, reply):
         self.assertIsInstance(reply, CommandReply)
@@ -142,13 +144,18 @@ class LiveToolCalling(LiveCase):
 
 
 class LiveErrorReporting(LiveCase):
-    """A bad key must map to the authentication message without leaking it."""
+    """A bad key must map to the authentication message without leaking it.
+
+    Redaction itself is checked deterministically, offline, in
+    tests/test_providers.py; this test checks the real API's error shape.
+    """
 
     BAD_KEY = 'sk-live-test-invalid-key-0000000000000000'
 
-    @needs('OPENAI_MODEL')
+    # OPENAI_API_KEY is only the opt-in signal; the request uses BAD_KEY.
+    @needs('OPENAI_API_KEY', 'OPENAI_MODEL')
     def test_openai_bad_key_is_reported_and_redacted(self):
-        (model,) = env('OPENAI_MODEL')
+        _, model = env('OPENAI_API_KEY', 'OPENAI_MODEL')
         with self.assertRaises(Exception) as caught:
             ask_model(TASK, [], 'OpenAI', '', self.BAD_KEY, model, CWD)
         summary, detail = describe_error(caught.exception, self.BAD_KEY)
