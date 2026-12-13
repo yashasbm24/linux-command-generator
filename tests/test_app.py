@@ -29,6 +29,17 @@ class ExecutorTests(unittest.TestCase):
         with patch.dict(os.environ,{'AZURE_OPENAI_API_KEY':'test-secret'}):
             result=run_command('printf "%s" "${AZURE_OPENAI_API_KEY-unset}"','/tmp')
             self.assertEqual(result['output'],'unset')
+    def test_multi_step_script_runs_in_order(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            result=run_command('mkdir proj\ntouch proj/a\nls proj',cwd)
+            self.assertEqual(result['exit_code'],0)
+            self.assertEqual(result['output'].strip(),'a')
+    def test_multi_step_script_stops_at_first_failure(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            result=run_command('mkdir proj\ncd missing\ntouch proj/after',cwd)
+            self.assertNotEqual(result['exit_code'],0)
+            self.assertTrue(Path(cwd,'proj').is_dir())
+            self.assertFalse(Path(cwd,'proj','after').exists())
 
 class InterfaceTests(unittest.TestCase):
     def make_app(self):
@@ -50,6 +61,16 @@ class InterfaceTests(unittest.TestCase):
             app.run()
             execute.assert_called_once()
             self.assertIsNone(app.session_state['pending'])
+    def test_multi_step_demo_is_one_approval(self):
+        with patch('executor.dispatch_tool',return_value={'output':'ok','status':'Finished','exit_code':0,'truncated':False}) as execute:
+            app=self.make_app()
+            next(s for s in app.selectbox if s.label=='Fixed demo examples').set_value('Create a folder with a Python venv').run()
+            self.click(app,'Propose demo command')
+            self.assertTrue(any('Multi-step script: 3 lines' in i.value for i in app.info))
+            execute.assert_not_called()
+            self.click(app,'Approve and execute')
+            execute.assert_called_once()
+            self.assertEqual(execute.call_args.args[1]['command'].count('\n'),2)
     def test_reject_and_context_change(self):
         with patch('executor.dispatch_tool') as execute:
             app=self.make_app()

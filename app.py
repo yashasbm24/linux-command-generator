@@ -157,6 +157,11 @@ if pending:
         st.write(pending['permission_request'] or 'May I run this command in your terminal?')
         st.code(pending['command'], language='bash')
         st.write('**Run in:**', pending['working_directory'])
+        steps = [line for line in pending['command'].splitlines()
+                 if line.strip() and not line.strip().startswith('#')]
+        if len(steps) > 1:
+            st.info(f'Multi-step script: {len(steps)} lines run in order as one approval. '
+                    'Execution stops at the first step that fails.')
         st.caption('Approving runs exactly this command once. To change it, reject it and describe what you want in the chat.')
         if pending.get('tool_context'):
             st.info('This command came from an actual LLM function_call. After execution, up to '

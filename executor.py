@@ -46,7 +46,9 @@ def run_command(command, cwd, timeout=30, echo=False):
     if check.returncode:
         return {'exit_code': check.returncode, 'output': check.stderr,
                 'status': 'Syntax error; command was not executed', 'truncated': False}
-    process = subprocess.Popen([bash, '--noprofile', '--norc', '-c', command],
+    # errexit: a multi-step script stops at the first failing step instead of
+    # running later steps and reporting the last step's exit code.
+    process = subprocess.Popen([bash, '--noprofile', '--norc', '-o', 'errexit', '-c', command],
         cwd=cwd, env=clean_env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, start_new_session=True)
     output = bytearray()
