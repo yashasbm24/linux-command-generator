@@ -164,3 +164,10 @@ Additional references:
 - https://googleapis.github.io/python-genai/
 - https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 - https://code.visualstudio.com/docs/agents/run/approvals
+
+## Project documents
+
+The final paper, proposal and status-update slides are in [`docs/`](docs/).
+[`milestone-1/`](milestone-1/README.md) holds the first development milestone
+(a Streamlit prototype with demo examples and an Azure OpenAI path) that came
+before the current app.
